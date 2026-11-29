@@ -59,7 +59,7 @@ Rien d'autre à installer dans Home Assistant : pas d'App, pas de dépendance Py
 hub remplace PS5-MQTT (App) et intègre lui-même les comptes PlayStation Network, Nintendo,
 Steam et Discord.
 
-> **État : 0.6.2.** PS5 validée sur une vraie console : état, jeu et jaquette, compte
+> **État : 0.6.3.** PS5 validée sur une vraie console : état, jeu et jaquette, compte
 > PlayStation Network, allumage et mise en repos. Steam validé avec un vrai compte : un jeu
 > Steam lancé sur le PC apparaît aussitôt. Tout le reste n'a été testé que contre des consoles
 > et des services simulés : la Switch par le compte Nintendo, la PS4 et la PS3 par le PSN, le
@@ -193,6 +193,10 @@ Limites :
 - Le compte est lu toutes les minutes. Il est lu, jamais modifié.
 - Si Nintendo refuse la session (déconnexion, mot de passe changé), Home Assistant demande de
   se reconnecter.
+- Nintendo refuse les anciennes versions de son application (« update_required »). Gaming Hub
+  se présente comme sa version récente et doit la suivre : quand Nintendo en exige une plus
+  récente, les Switch ne sont plus lues et une réparation « Nintendo exige une mise à jour de
+  Gaming Hub » l'indique dans Paramètres → Réparations, jusqu'à la mise à jour.
 
 ### PS4 ou PS3 (compte PlayStation Network)
 

@@ -34,7 +34,9 @@ _SCOPES = (
     "moonDailySummary moonMonthlySummary"
 )
 _GRANT = "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token"
-_APP_VERSION, _APP_BUILD = "2.4.0", "660"
+# The app version Nintendo is told; it refuses old ones ("update_required"), so this follows
+# the app's releases (2.7.0, build 740: November 2026), like pynintendoparental.
+_APP_VERSION, _APP_BUILD = "2.7.0", "740"
 _USER_AGENT = f"moon_ANDROID/{_APP_VERSION} (com.nintendo.znma; build:{_APP_BUILD}; ANDROID 34)"
 _TIMEOUT = aiohttp.ClientTimeout(total=20)
 _MAX_TEXT = 255
@@ -48,6 +50,23 @@ class NintendoError(Exception):
 
 class NintendoAuthError(NintendoError):
     """The link or the session is no longer valid: sign in again."""
+
+
+class NintendoUpdateRequired(NintendoError):
+    """Nintendo refuses the app version the hub gives: Gaming Hub needs an update."""
+
+
+async def _error(response: aiohttp.ClientResponse) -> NintendoError:
+    """The error an API answer carries (problem+json with an errorCode)."""
+    try:
+        body = await response.json(content_type=None)
+    except (aiohttp.ClientError, ValueError):
+        body = None
+    code = body.get("errorCode") if isinstance(body, dict) else None
+    code = code[:64] if isinstance(code, str) else None
+    if code == "update_required":
+        return NintendoUpdateRequired(f"Nintendo refuses app version {_APP_VERSION} ({code})")
+    return NintendoError(f"Nintendo answered {response.status}" + (f" ({code})" if code else ""))
 
 
 def _text(value: Any) -> str | None:
@@ -287,7 +306,7 @@ class NintendoClient:
                     if response.status in (401, 403):
                         raise NintendoAuthError(f"Nintendo answered {response.status}")
                     if response.status >= 400:
-                        raise NintendoError(f"Nintendo answered {response.status}")
+                        raise await _error(response)
                     raw = await response.json(content_type=None)
             except aiohttp.ClientError as err:
                 raise NintendoError(str(err)) from err

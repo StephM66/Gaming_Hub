@@ -15,6 +15,7 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -25,6 +26,7 @@ from custom_components.gaming_hub.protocols.nintendo import (
     NintendoClient,
     NintendoDevice,
     NintendoError,
+    NintendoUpdateRequired,
     PlayDay,
     async_session_token,
     login,
@@ -126,6 +128,7 @@ class FakeNintendo:
         self.id_tokens: set[str] = set()
         self.issued = 0
         self.summaries = [_summary("2026-10-21", {MARIO_KART: ("Mario Kart 8 Deluxe", 30)}, Lea=30)]
+        self.app_version = "2.7.0"  # the app version Nintendo accepts
 
     async def session_token(self, request: web.Request) -> web.Response:
         form = await request.post()
@@ -147,6 +150,12 @@ class FakeNintendo:
 
     def _check(self, request: web.Request) -> None:
         assert request.headers["X-Moon-App-Id"] == "com.nintendo.znma"
+        if request.headers["X-Moon-App-Display-Version"] != self.app_version:
+            # What Nintendo answers an app too old (problem+json).
+            raise web.HTTPBadRequest(
+                text='{"status": 400, "detail": "", "errorCode": "update_required"}',
+                content_type="application/problem+json",
+            )
         if request.headers["Authorization"].removeprefix("Bearer ") not in self.id_tokens:
             raise web.HTTPUnauthorized
 
@@ -222,6 +231,11 @@ async def test_sign_in_then_read(nintendo) -> None:
     fake.id_tokens.clear()  # expired early: renewed once from the session token
     await client.async_play_days(DEVICE_ID)
     assert fake.issued == 2
+
+    fake.app_version = "2.8.0"  # Nintendo now wants a newer app
+    with pytest.raises(NintendoUpdateRequired):
+        await client.async_play_days(DEVICE_ID)
+    fake.app_version = "2.7.0"
 
     fake.session_tokens.clear()  # signed out from the Nintendo account
     fake.id_tokens.clear()
@@ -389,6 +403,28 @@ async def test_nintendo_unreachable(
     with patch(f"{CLIENT}.async_play_days", AsyncMock(side_effect=NintendoError("down"))):
         await _tick(hass, freezer, 61)
     assert float(hass.states.get("sensor.switch_play_time_today").state) == 30
+
+
+async def test_newer_app_required(
+    hass: HomeAssistant, account: Account, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nintendo refuses the app version: retried, and Repairs says Gaming Hub needs an update."""
+    freezer.move_to("2026-10-21 20:00:00-07:00")
+    entry = _entry()
+    refused = AsyncMock(side_effect=NintendoUpdateRequired("update_required"))
+    with patch(f"{CLIENT}.async_play_days", refused):
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "nintendo_update_required")
+    assert issue is not None and issue.translation_key == "nintendo_update_required"
+
+    # Gaming Hub updated, Nintendo answers again: the repair goes away.
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "nintendo_update_required") is None
 
 
 async def test_signed_out_asks_to_sign_in_again(hass: HomeAssistant, account: Account) -> None:
