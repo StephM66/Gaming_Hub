@@ -513,5 +513,11 @@
         "reconfigure_successful": "Profil mis à jour."
       }
     }
+  },
+  "issues": {
+    "nintendo_update_required": {
+      "title": "Nintendo exige une mise à jour de Gaming Hub",
+      "description": "Nintendo refuse la version de son application Contrôle parental que Gaming Hub utilise pour lire les consoles Switch : il demande une version plus récente. Les Switch suivies par le compte Nintendo ne sont plus mises à jour.\n\nInstaller la dernière version de Gaming Hub (HACS → Gaming Hub → ⋮ → « Mettre à jour les informations », puis mettre à jour), puis redémarrer Home Assistant. Si aucune version plus récente n'existe encore, signaler le problème sur la page GitHub de Gaming Hub. Ce message disparaît dès que Nintendo répond de nouveau."
+    }
   }
 }

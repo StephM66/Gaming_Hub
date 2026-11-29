@@ -17,16 +17,18 @@ import time
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from ..const import CONF_DEVICE_ID, CONF_SESSION_TOKEN
+from ..const import CONF_DEVICE_ID, CONF_SESSION_TOKEN, DOMAIN
 from ..models import CONSOLE, PLAYER, ConsoleSnapshot, Periods, PowerState
 from ..protocols.nintendo import (
     GameTime,
     NintendoAuthError,
     NintendoClient,
     NintendoError,
+    NintendoUpdateRequired,
     PlayDay,
 )
 from ..usage import month_of, week_of
@@ -39,6 +41,7 @@ CATALOG_INTERVAL = 3600  # console information and game names
 CATALOG_RETRY = 15 * 60  # a game played today that the console's list does not name yet
 # No minute added for that long: off, no current game.
 ACTIVE_WINDOW = timedelta(minutes=30)
+UPDATE_REQUIRED = "nintendo_update_required"  # repair issue
 
 
 def _language(language: str, country: str | None) -> str:
@@ -85,6 +88,16 @@ class NintendoDriver(ConsoleDriver):
         except NintendoAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except NintendoError as err:
+            if isinstance(err, NintendoUpdateRequired):
+                # Only a new Gaming Hub fixes it: say so in Repairs, not just in the log.
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    UPDATE_REQUIRED,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.ERROR,
+                    translation_key=UPDATE_REQUIRED,
+                )
             if self._days is None:
                 raise  # nothing known yet: setting up is retried later
             # Nintendo unreachable: keep what is known.
@@ -131,6 +144,7 @@ class NintendoDriver(ConsoleDriver):
         if any(self._named(game).title is None for game in self._today_games(now.date())):
             self._next_catalog = min(self._next_catalog, time.monotonic() + CATALOG_RETRY)
         self._follow(now)
+        ir.async_delete_issue(self.hass, DOMAIN, UPDATE_REQUIRED)
 
     def _named(self, game: GameTime) -> GameTime:
         """Name and artwork from the console's game list when the summary has none (Switch 2)."""

@@ -193,6 +193,10 @@ Limites :
 - Le compte est lu toutes les minutes. Il est lu, jamais modifié.
 - Si Nintendo refuse la session (déconnexion, mot de passe changé), Home Assistant demande de
   se reconnecter.
+- Nintendo refuse les anciennes versions de son application (« update_required »). Gaming Hub
+  se présente comme sa version récente et doit la suivre : quand Nintendo en exige une plus
+  récente, les Switch ne sont plus lues et une réparation « Nintendo exige une mise à jour de
+  Gaming Hub » l'indique dans Paramètres → Réparations, jusqu'à la mise à jour.
 
 ### PS4 ou PS3 (compte PlayStation Network)
 
