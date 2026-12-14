@@ -316,12 +316,13 @@ class NintendoClient:
         raise NintendoAuthError("access refused")
 
     async def async_devices(self) -> list[NintendoDevice]:
-        return parse_devices(await self._get("/v2/actions/user/fetchOwnedDevices"))
+        # v3 since 2026-12-14: Nintendo answers v2 with update_required. No system version in it.
+        return parse_devices(await self._get("/v3/actions/user/fetchOwnedDevices"))
 
     async def async_titles(self, device_id: str) -> dict[str, GameTime]:
         return parse_titles(
             await self._get(
-                "/v2/actions/parentalControlSetting/fetchParentalControlSetting",
+                "/v3/actions/parentalControlSetting/fetchParentalControlSetting",
                 deviceId=device_id,
             )
         )
