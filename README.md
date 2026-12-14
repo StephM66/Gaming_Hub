@@ -59,7 +59,7 @@ Rien d'autre à installer dans Home Assistant : pas d'App, pas de dépendance Py
 hub remplace PS5-MQTT (App) et intègre lui-même les comptes PlayStation Network, Nintendo,
 Steam et Discord.
 
-> **État : 0.6.3.** PS5 validée sur une vraie console : état, jeu et jaquette, compte
+> **État : 0.6.4.** PS5 validée sur une vraie console : état, jeu et jaquette, compte
 > PlayStation Network, allumage et mise en repos. Steam validé avec un vrai compte : un jeu
 > Steam lancé sur le PC apparaît aussitôt. Tout le reste n'a été testé que contre des consoles
 > et des services simulés : la Switch par le compte Nintendo, la PS4 et la PS3 par le PSN, le
@@ -185,7 +185,7 @@ Ce que le hub en tire :
   Nintendo ne donne pas l'état réel de la console. Pour un état immédiat, une entité peut
   compléter la console (« État d'après », par exemple l'entrée HDMI du dock) : elle décide alors
   seule, y compris quand la Switch est jouée en portable hors de la TV.
-- Version du système, modèle (Switch ou Switch 2).
+- Modèle (Switch ou Switch 2). Nintendo ne donne plus la version du système depuis décembre 2026.
 
 Limites :
 

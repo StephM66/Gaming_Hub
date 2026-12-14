@@ -161,7 +161,7 @@ class FakeNintendo:
 
     async def devices(self, request: web.Request) -> web.Response:
         self._check(request)
-        device = {"platformGeneration": "P01", "firmwareVersion": {"displayedVersion": "21.0.1"}}
+        device = {"platformGeneration": "P01", "serialNumber": "XKW0", "region": "EU"}  # v3
         return web.json_response(
             {
                 "ownedDevices": [
@@ -169,6 +169,13 @@ class FakeNintendo:
                     {"deviceId": "bad"},
                 ]
             }
+        )
+
+    async def retired(self, request: web.Request) -> web.Response:
+        return web.json_response(
+            {"status": 400, "detail": "", "errorCode": "update_required"},
+            status=400,
+            content_type="application/problem+json",
         )
 
     async def daily(self, request: web.Request) -> web.Response:
@@ -188,10 +195,15 @@ async def nintendo(socket_enabled):
     app = web.Application()
     app.router.add_post("/connect/api/session_token", fake.session_token)
     app.router.add_post("/connect/api/token", fake.token)
-    app.router.add_get("/moon/v2/actions/user/fetchOwnedDevices", fake.devices)
+    app.router.add_get("/moon/v3/actions/user/fetchOwnedDevices", fake.devices)
+    # Retired: Nintendo answers update_required.
+    app.router.add_get("/moon/v2/actions/user/fetchOwnedDevices", fake.retired)
+    app.router.add_get(
+        "/moon/v2/actions/parentalControlSetting/fetchParentalControlSetting", fake.retired
+    )
     app.router.add_get("/moon/v2/actions/playSummary/fetchDailySummaries", fake.daily)
     app.router.add_get(
-        "/moon/v2/actions/parentalControlSetting/fetchParentalControlSetting", fake.setting
+        "/moon/v3/actions/parentalControlSetting/fetchParentalControlSetting", fake.setting
     )
     runner = web.AppRunner(app)
     await runner.setup()
@@ -220,9 +232,7 @@ async def test_sign_in_then_read(nintendo) -> None:
     )
 
     client = NintendoClient(session, token, time_zone="Europe/Paris", language="fr-FR", **bases)
-    assert await client.async_devices() == [
-        NintendoDevice(DEVICE_ID, "Salon", "Switch 2", "21.0.1")
-    ]
+    assert await client.async_devices() == [NintendoDevice(DEVICE_ID, "Salon", "Switch 2", None)]
     (today,) = await client.async_play_days(DEVICE_ID)
     assert today.games[MARIO_KART].minutes == 30
     assert (await client.async_titles(DEVICE_ID))[ZELDA].title == "Zelda"
