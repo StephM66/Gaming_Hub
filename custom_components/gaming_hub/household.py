@@ -16,6 +16,7 @@ message and stop when they can. Rules of each console still apply: the strictest
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 import logging
 from typing import Any
@@ -56,10 +57,20 @@ from .parental import (
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 10  # seconds; settings change rarely
-# Home Assistant 2026.11 links a device to its parent by the parent's registry ID
-# (`via_device_id`); `via_device`, by identifier, is gone in 2027.8. Earlier versions only
-# know `via_device`.
-VIA_DEVICE_ID = "via_device_id" in getattr(DeviceInfo, "__optional_keys__", ())
+
+
+def has_via_device_id(device_info: type) -> bool:
+    """Whether devices link to their parent by its registry ID (`via_device_id`).
+
+    Home Assistant 2026.11 does, with DeviceInfo a dataclass (`via_device`, by identifier, is
+    gone in 2027.8); earlier versions, with DeviceInfo a TypedDict, only know `via_device`.
+    """
+    return dataclasses.is_dataclass(device_info) and any(
+        field.name == "via_device_id" for field in dataclasses.fields(device_info)
+    )
+
+
+VIA_DEVICE_ID = has_via_device_id(DeviceInfo)
 
 
 @dataclass(slots=True)

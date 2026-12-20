@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
+from typing import TypedDict
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -19,7 +21,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.gaming_hub.const import DOMAIN, EVENT_PARENTAL
-from custom_components.gaming_hub.household import ProfileRules, attribute
+from custom_components.gaming_hub.household import ProfileRules, attribute, has_via_device_id
 from custom_components.gaming_hub.protocols.steam import SteamStatus
 
 from .test_entities import STANDBY, _setup, _tick
@@ -245,3 +247,17 @@ async def test_options_only_offer_what_is_missing(hass: HomeAssistant, mock_ddp,
         # A paired PS5 tells its state and turns on and off by itself.
         result = await hass.config_entries.options.async_init(ps5_entry.entry_id)
         assert fields(result) == {"power_entity", "restart_entity", "block_entity"}
+
+
+def test_device_link_by_registry_id_detected() -> None:
+    """Home Assistant 2026.11+ (DeviceInfo a dataclass) links by ID; earlier, by identifier."""
+
+    @dataclasses.dataclass
+    class NewDeviceInfo:
+        via_device_id: str | None = None
+
+    class OldDeviceInfo(TypedDict, total=False):
+        via_device: tuple[str, str]
+
+    assert has_via_device_id(NewDeviceInfo)
+    assert not has_via_device_id(OldDeviceInfo)
