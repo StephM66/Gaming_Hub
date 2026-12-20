@@ -50,7 +50,6 @@ def _language(language: str, country: str | None) -> str:
 
 class NintendoDriver(ConsoleDriver):
     update_interval = timedelta(seconds=60)
-    sensors = ("system_version",)
     native_state = False  # deduced from the play time Nintendo receives
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
@@ -64,7 +63,6 @@ class NintendoDriver(ConsoleDriver):
         )
         self._days: list[PlayDay] | None = None  # None until Nintendo first answers
         self._titles: dict[str, GameTime] = {}
-        self._system_version: str | None = None
         self._next_poll = 0.0
         self._next_catalog = 0.0
         # Today's minutes per game at the previous poll (None until a first poll).
@@ -105,7 +103,6 @@ class NintendoDriver(ConsoleDriver):
         on = self._grew_at is not None and now - self._grew_at <= ACTIVE_WINDOW
         snapshot = ConsoleSnapshot(
             PowerState.ON if on else PowerState.OFF,
-            attributes={"system_version": self._system_version},
             playtime=self._playtime(now.date()),
             playtime_by=self._playtime_by(now.date()),
             playing_as=tuple(
@@ -136,9 +133,6 @@ class NintendoDriver(ConsoleDriver):
         self._next_poll = time.monotonic() + POLL_INTERVAL
         if time.monotonic() >= self._next_catalog:
             self._next_catalog = time.monotonic() + CATALOG_INTERVAL
-            for device in await self.client.async_devices():
-                if device.device_id == self.device_id:
-                    self._system_version = device.system_version
             self._titles = await self.client.async_titles(self.device_id)
         self._days = await self.client.async_play_days(self.device_id)
         if any(self._named(game).title is None for game in self._today_games(now.date())):

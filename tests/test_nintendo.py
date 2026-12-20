@@ -337,7 +337,8 @@ async def test_game_and_official_play_time(
     device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
     assert (device.manufacturer, device.model) == ("Nintendo", "Switch 2")
     assert hass.states.get(PLAYER).state == "off"  # earlier play is not a current game
-    assert hass.states.get("sensor.switch_system_version").state == "21.0.1"
+    # Nintendo no longer gives the system version (API v3, December 2026): no sensor for it.
+    assert hass.states.get("sensor.switch_system_version") is None
     # Play time counted by Nintendo: today, the week (Monday on) and the month.
     today = hass.states.get("sensor.switch_play_time_today")
     assert float(today.state) == 30
